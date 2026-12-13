@@ -81,6 +81,25 @@ jobs:
         run: go vet ./... && go vet -tags integration ./...
       - if: steps.plan.outputs.code == 'true'
         run: go test ./... -count=1
+      # The linked binary with the freshly built web/app.js embedded, started on a minimal config
+      # (documentation-range speaker IP, nothing is cast): it must serve the UI and its bundle.
+      - name: Build smoke test
+        if: steps.plan.outputs.code == 'true'
+        run: |
+          go build -o "$RUNNER_TEMP/whitenoise-caster" .
+          cd "$RUNNER_TEMP"
+          : > whitenoise.mp3
+          printf '%s\n' 'speakers:' '  - name: "Smoke"' '    ip: "192.0.2.1"' 'audio_file: "whitenoise.mp3"' \
+            'audio_url: "http://127.0.0.1:8089"' 'listen_addr: "127.0.0.1:8089"' > config.yaml
+          ./whitenoise-caster -config config.yaml > server.log 2>&1 &
+          ok=false
+          for _ in $(seq 1 20); do
+            if curl -sf --max-time 3 -o /dev/null http://127.0.0.1:8089/; then ok=true; break; fi
+            sleep 0.5
+          done
+          $ok && curl -sf --max-time 3 -o /dev/null http://127.0.0.1:8089/app.js || ok=false
+          cat server.log
+          $ok
 
   image:
     # Production image, built once here instead of on the Pi. Runs in parallel with the tests and
