@@ -4,12 +4,12 @@
 Go service that casts looped white noise to Chromecast/Google Home speakers via a mobile-first web UI. Runs on a Raspberry Pi on the home LAN, with Cloudflare Tunnel for public HTTPS access. Audio served directly over LAN to Chromecasts.
 
 ## Tech Stack
-- **Language**: Go 1.25+
+- **Language**: Go 1.26+
 - **Cast library**: github.com/vishen/go-chromecast (application.Application high-level API)
 - **Config**: gopkg.in/yaml.v3
 - **Web UI**: TypeScript (esbuild bundle) + vanilla HTML/CSS, embedded via `//go:embed`
 - **Frontend tooling**: esbuild (bundler), vitest + jsdom (tests)
-- **Deployment**: Docker on Raspberry Pi + Cloudflare Tunnel (HTTPS)
+- **Deployment**: CI-built arm64 image from GHCR, run with Docker Compose on Raspberry Pi + Cloudflare Tunnel (HTTPS)
 
 ## Project Structure
 ```
@@ -26,13 +26,13 @@ web/app.js           — esbuild output (gitignored, built by Makefile/Docker/CI
 package.json         — esbuild + vitest devDependencies, build/test scripts
 vitest.config.ts     — vitest config (jsdom environment)
 config.example.yaml       — example configuration (committed)
-config.prod.yaml          — production config with credentials (gitignored)
+config.yaml               — runtime config with credentials (gitignored)
 Dockerfile                — multi-stage build (Node.js frontend + Go backend)
-docker-compose.yml        — dev: app service only
-docker-compose.prod.yml   — prod: app service
+docker-compose.yml        — app service; runs whitenoise-caster:latest (tagged by scripts/deploy.sh)
+scripts/deploy.sh         — pull the CI image for HEAD, rollback tag, compose up, health wait
 Makefile                  — build targets (deploy-prod for production)
 docs/deployment.md        — full deployment guide (Raspberry Pi + Cloudflare Tunnel)
-.github/workflows/        — CI (vet + test on push/PR to main)
+.github/workflows/        — CI (tests on PRs; on main also the GHCR image sha-<commit>)
 ```
 
 ## Key Patterns
@@ -65,7 +65,7 @@ app.Status() (*cast.Application, *cast.Media, *cast.Volume)
 - `make run` — build and run with config.yaml
 - `make dev` — hot-reload with air (watches Go, TS, HTML)
 - `make docker-up` — docker compose up (dev)
-- `make deploy-prod` — docker compose up with production config
+- `make deploy-prod` / `./scripts/deploy.sh --wait` — deploy main's CI-built image (`--rollback` undoes)
 
 ## Style
 - Use log/slog for structured logging

@@ -43,7 +43,7 @@ make dev
 
 The frontend is written in TypeScript under `web/src/` and bundled with esbuild into `web/app.js` (gitignored). The `make build` and `make test` targets handle this automatically.
 
-CI runs `npm test`, `npm run build`, `go vet`, and `make test` on every push/PR to `main` via GitHub Actions.
+CI runs `npm test`, `npm run build`, `go vet` and the Go tests on every pull request. On `main` it also builds an arm64 image and publishes `ghcr.io/<owner>/whitenoise-caster:sha-<commit>` once the tests pass.
 
 ## Configuration
 
@@ -61,8 +61,11 @@ See `config.example.yaml` for all options:
 
 Runs on a Raspberry Pi with Cloudflare Tunnel for public HTTPS access. See [docs/deployment.md](docs/deployment.md) for the full guide.
 
+Deploys pull the CI-built image; nothing is built on the Pi. From the main checkout (one-time: `docker login ghcr.io`):
+
 ```bash
-make deploy-prod
+./scripts/deploy.sh --wait       # pull main, wait for its image, deploy, wait for the web UI
+./scripts/deploy.sh --rollback   # put the previous image back (or pass a rollback-deploy-* tag)
 ```
 
 ## How It Works

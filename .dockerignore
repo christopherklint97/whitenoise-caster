@@ -1,0 +1,12 @@
+.git
+.github
+node_modules
+tmp
+web/app.js
+whitenoise-caster
+*.mp3
+.env*
+config.yaml
+config.prod.yaml
+*.md
+docs

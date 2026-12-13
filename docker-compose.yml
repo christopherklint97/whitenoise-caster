@@ -1,5 +1,11 @@
 services:
   app:
+    # scripts/deploy.sh pulls the CI-built ghcr.io/<owner>/whitenoise-caster:sha-<commit> image and
+    # tags it whitenoise-caster:latest; `build` is only an emergency fallback (slow on the host):
+    # `docker compose build && docker compose up -d`.
+    build: .
+    image: whitenoise-caster:latest
+    pull_policy: never
     # Host capacity guardrails (16 September 2026 incident).
     cpus: "1.0"
     mem_limit: 256m
@@ -10,7 +16,6 @@ services:
       options:
         max-size: "10m"
         max-file: "3"
-    build: .
     restart: unless-stopped
     ports:
       - "8080:8080"
