@@ -126,30 +126,33 @@ scp whitenoise.mp3 pi@<PI_IP>:/opt/whitenoise-caster/
 ### Create the production config
 
 ```bash
-cp config.example.yaml config.prod.yaml
-nano config.prod.yaml
+cp config.example.yaml config.yaml
+nano config.yaml
 ```
 
 Set your speaker IPs, set `audio_url` to `http://<PI_LAN_IP>:8080` (Chromecasts fetch audio over LAN, not through the tunnel), and set `auth.username` / `auth.password`.
 
-`config.prod.yaml` is gitignored — do not commit it.
+`config.yaml` is gitignored — do not commit it.
 
 ### Start everything
 
+CI builds the arm64 image on every merge to `main` and publishes `ghcr.io/<owner>/whitenoise-caster:sha-<commit>` once the tests pass. Nothing is built on the Pi. One-time: `docker login ghcr.io` with a token that can read packages.
+
 ```bash
 cd /opt/whitenoise-caster
-make deploy-prod
-# or: docker compose -f docker-compose.prod.yml up -d --build
+./scripts/deploy.sh --wait   # or: make deploy-prod
 ```
+
+The script pulls `main`, waits for its image, tags the running image `whitenoise-caster:rollback-deploy-<time>` (keeps the five newest), runs `docker compose up -d` and waits for the web UI to answer. `./scripts/deploy.sh --rollback [tag]` puts a previous image back. Emergency fallback without CI: `docker compose build && docker compose up -d`.
 
 ### Verify
 
 ```bash
 # Check containers are running
-docker compose -f docker-compose.prod.yml ps
+docker compose ps
 
 # Watch logs
-docker compose -f docker-compose.prod.yml logs -f
+docker compose logs -f
 
 # Test locally on the Pi
 curl http://localhost:8080/api/status
@@ -171,20 +174,18 @@ When you hit "Play" in the web UI:
 
 ## Updating
 
-Pull the latest code and rebuild locally:
+Merge to `main`, then deploy the CI-built image:
 
 ```bash
 cd /opt/whitenoise-caster
-git pull
-make deploy-prod
-# or: docker compose -f docker-compose.prod.yml up -d --build
+./scripts/deploy.sh --wait
 ```
 
 ## Maintenance
 
 ### Daily stop
 
-To silence any active cast at 06:00 every Swedish morning, add this to `config.prod.yaml` and redeploy:
+To silence any active cast at 06:00 every Swedish morning, add this to `config.yaml` and redeploy:
 
 ```yaml
 daily_stop:
@@ -198,14 +199,14 @@ This runs inside the service rather than using a fixed UTC cron expression, so i
 
 ```bash
 cd /opt/whitenoise-caster
-docker compose -f docker-compose.prod.yml restart
+docker compose restart
 ```
 
 ### Viewing logs
 
 ```bash
 # App logs
-docker compose -f docker-compose.prod.yml logs -f
+docker compose logs -f
 
 # Cloudflare Tunnel logs
 journalctl -u cloudflared -f
@@ -219,8 +220,8 @@ journalctl -u cloudflared -f
 | Domain not resolving | Verify CNAME exists: `dig +short noise.example.com` should return a `cfargotunnel.com` address |
 | App unreachable through tunnel | Ensure app is running on port 8080: `curl http://localhost:8080/api/status` |
 | Chromecast can't fetch audio | `audio_url` must use the Pi's LAN IP, not the public domain. Test: `curl http://<PI_IP>:8080/audio/<secret>/whitenoise.mp3 -I` from a LAN device |
-| Cast control fails | Chromecast may be off or on a different IP. Verify IPs in `config.prod.yaml` match actual devices. Try `ping 192.168.1.x` from the Pi |
-| Build fails on Pi | Check Docker and disk space: `docker system df`, `df -h` |
+| Cast control fails | Chromecast may be off or on a different IP. Verify IPs in `config.yaml` match actual devices. Try `ping 192.168.1.x` from the Pi |
+| Deploy finds no image | CI is still running or failed (`gh run list --workflow ci.yml`), or the Pi is not logged in to ghcr.io |
 
 ## Security Notes
 
@@ -228,4 +229,4 @@ journalctl -u cloudflared -f
 - All other API endpoints are behind basic auth.
 - Cloudflare Tunnel provides HTTPS termination and DDoS protection.
 - No inbound ports need to be opened on your router — the tunnel connects outbound.
-- `config.prod.yaml` is gitignored. Never commit files containing credentials.
+- `config.yaml` is gitignored. Never commit files containing credentials.
