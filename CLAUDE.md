@@ -24,7 +24,7 @@ web/src/             — TypeScript source files (types, api, ui, timer, main)
 web/src/__tests__/   — vitest unit tests for frontend
 web/app.js           — esbuild output (gitignored, built by Makefile/Docker/CI)
 package.json         — esbuild + vitest devDependencies, build/test scripts
-vitest.config.ts     — vitest config (jsdom environment)
+vitest.config.mts    — vitest config (jsdom environment)
 config.example.yaml       — example configuration (committed)
 config.yaml               — runtime config with credentials (gitignored)
 Dockerfile                — multi-stage build (Node.js frontend + Go backend)

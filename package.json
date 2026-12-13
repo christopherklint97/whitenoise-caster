@@ -7,8 +7,8 @@
     "test:watch": "vitest"
   },
   "devDependencies": {
-    "esbuild": "^0.25",
-    "jsdom": "^28.1.0",
-    "vitest": "^3"
+    "esbuild": "^0.28.2",
+    "jsdom": "^31.3.0",
+    "vitest": "^5.1.2"
   }
 }
